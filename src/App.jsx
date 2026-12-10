@@ -1192,6 +1192,17 @@ const UrgentBanner = ({ cases, setSelectedCase, setPage, lang }) => {
 };
 
 // ── MediaSection — Photos + Vidéo patient ────────────────────
+// Vidéos par langue ajoutées à chaque dossier (fichiers dans /public/videos/cases/)
+const CASE_LANG_VIDEOS = (() => {
+  const L = [["fr","🇫🇷 Français"],["en","🇬🇧 English"],["ar","🇸🇦 العربية"],["de","🇩🇪 Deutsch"],["nl","🇳🇱 Nederlands"],["sv","🇸🇪 Svenska"]];
+  const mk = (slug, extra) => [...L.map(([k,l]) => ({ url: `/videos/cases/${slug}_${k}.mp4`, label: l })), ...(extra ? [{ url: `/videos/cases/${slug}_wave.mp4`, label: "💚 Comment donner (Wave / crypto)" }] : [])];
+  return {
+    "AYD-2026-10-004": mk("nawa", true),
+    "AYD-2026-10-003": mk("seraphin", true),
+    "AYD-2026-CC6091": mk("akissi", false),
+  };
+})();
+
 const MediaSection = ({ c, lang, t, canEdit, onPhotosChange }) => {
   const [activePhoto, setActivePhoto] = useState(0);
   const [revealedPhotos, setRevealedPhotos] = useState(new Set()); // photos flouttées par défaut
@@ -1220,7 +1231,10 @@ const MediaSection = ({ c, lang, t, canEdit, onPhotosChange }) => {
   const rawVideoUrls = c.video_urls && c.video_urls.length > 0
     ? c.video_urls
     : parseVideoField(c.video_url || c.videoUrl);
-  const videoUrls = rawVideoUrls.map(toEmbed).filter(Boolean);
+  const extraVids = CASE_LANG_VIDEOS[c.tracking_id || c.trackingId] || [];
+  const videoLabels = Object.fromEntries(extraVids.map(v => [v.url, v.label]));
+  const baseVideoUrls = rawVideoUrls.map(toEmbed).filter(Boolean);
+  const videoUrls = [...baseVideoUrls, ...extraVids.map(v => v.url).filter(u => !baseVideoUrls.includes(u))];
   const hasMedia = photos.length > 0 || videoUrls.length > 0;
   if (!hasMedia) return (
     <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-6 text-center">
@@ -1334,15 +1348,15 @@ const MediaSection = ({ c, lang, t, canEdit, onPhotosChange }) => {
         const isRawVideo = videoUrl.includes("supabase.co/storage") || /\.(mp4|webm|mov|ogg|avi)(\?|$)/i.test(videoUrl);
         return (
           <div key={vidIdx}>
-            {(photos.length > 0 || vidIdx > 0) && <div className="px-4 py-2 border-t border-gray-100 flex items-center gap-2 text-sm font-semibold text-gray-700"><span>{isTikTok ? "♪" : "🎥"}</span>{isTikTok ? "TikTok" : t.video.title}{videoUrls.length > 1 ? ` ${vidIdx+1}` : ""}</div>}
-            {photos.length === 0 && vidIdx === 0 && <div className="px-4 py-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><span>{isTikTok ? "♪" : "🎥"}</span>{isTikTok ? "TikTok" : t.video.title}</div>}
+            {(photos.length > 0 || vidIdx > 0) && <div className="px-4 py-2 border-t border-gray-100 flex items-center gap-2 text-sm font-semibold text-gray-700"><span>{isTikTok ? "♪" : "🎥"}</span>{isTikTok ? "TikTok" : (videoLabels[videoUrl] || t.video.title)}{videoUrls.length > 1 && !videoLabels[videoUrl] ? ` ${vidIdx+1}` : ""}</div>}
+            {photos.length === 0 && vidIdx === 0 && <div className="px-4 py-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><span>{isTikTok ? "♪" : "🎥"}</span>{isTikTok ? "TikTok" : (videoLabels[videoUrl] || t.video.title)}</div>}
             {isTikTok ? (
               <div className="flex justify-center bg-black">
                 <iframe src={videoUrl} className="w-full max-w-xs" style={{height:"560px"}} allowFullScreen allow="autoplay" title={"TikTok video " + (vidIdx+1)} />
               </div>
             ) : isRawVideo ? (
               <div className="relative w-full bg-black">
-                <video controls className="w-full" style={{maxHeight:"400px",display:"block"}} src={videoUrl} title={"Patient video " + (vidIdx+1)}>
+                <video controls preload="metadata" className="w-full" style={{maxHeight:"400px",display:"block"}} src={videoUrl} title={"Patient video " + (vidIdx+1)}>
                   {lang==="fr"?"Votre navigateur ne supporte pas la lecture vidéo.":"Your browser does not support video playback."}
                 </video>
               </div>
